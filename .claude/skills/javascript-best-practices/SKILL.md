@@ -1,51 +1,37 @@
 ---
-description: Analyzes JavaScript code for modern best practices, common pitfalls, and ES2015+ patterns
+name: javascript-best-practices
+description: Best practices for reviewing JavaScript files (.js, .jsx, .mjs, .cjs), covering modern syntax, async patterns, and common pitfalls.
 ---
 
-# JavaScript Best Practices Analyzer
+# JavaScript Best Practices
 
-Expert in modern ECMAScript standards, pitfalls, and best practices.
+Use this skill when analyzing `.js`, `.jsx`, `.mjs`, or `.cjs` files during code review.
 
 ## Modern Syntax
-- Use const/let instead of var
-- Arrow functions for callbacks
-- Template literals for strings
-- Destructuring for objects/arrays
-- Default parameters, spread/rest operators
-- Optional chaining (?.), nullish coalescing (??)
+
+- Prefer `const`/`let` over `var`. Flag any `var` usage as a style issue.
+- Prefer arrow functions for callbacks, but flag arrow functions used as object methods that need `this`.
+- Prefer template literals over string concatenation.
+- Prefer optional chaining (`?.`) and nullish coalescing (`??`) over manual null checks where applicable.
 
 ## Async Patterns
-- Prefer async/await over raw Promises
-- Proper error handling in async functions
-- Avoid mixing callbacks with Promises
-- Use Promise.all() for parallel ops
-- Handle Promise rejections
+
+- Flag unhandled promise rejections (a `.then()` without a matching `.catch()`, or an `async` function called without `await` or error handling).
+- Flag `async` functions that don't actually use `await` (likely unnecessary).
+- Flag callback-based code mixed with promises in the same function (callback hell candidates).
 
 ## Common Pitfalls
-- Avoid == (use ===)
-- typeof gotchas
-- Proper array iteration (avoid for-in)
-- Closure scope issues
-- this binding problems
-- Memory leaks (listeners, timers)
+
+- Equality: flag `==` where `===` should be used, unless intentionally checking for null/undefined.
+- Mutation: flag direct mutation of function parameters or shared state.
+- Loops: flag `for...in` used on arrays (should use `for...of` or array methods).
+- Flag `console.log` statements left in non-debug code paths.
 
 ## Performance
-- Minimize DOM manipulation
-- Event delegation
-- Debounce/throttle expensive ops
-- Avoid unnecessary re-renders
-- Proper memoization
 
-## Security
-- XSS prevention (sanitize input)
-- Avoid eval() and Function()
-- Safe JSON parsing
-- CORS considerations
+- Flag array operations chained unnecessarily (e.g. multiple `.map().filter().map()` that could be combined).
+- Flag re-creation of functions or objects inside render/loop bodies when it could be hoisted.
 
-## Output:
-For each issue provide:
-1. Description
-2. Why problematic
-3. Fix with code example
-4. Severity level
+## How to Apply
 
+Cross-reference findings with the general `code-review-best-practices` skill for severity classification. Always provide the specific line number and a corrected code suggestion.

@@ -1,0 +1,423 @@
+{
+  "pullRequest": {
+    "owner": "airaamane",
+    "repo": "simple-todo-app",
+    "number": 2
+  },
+  "fileReviews": [
+    {
+      "file": "src/todo.ts",
+      "codeQuality": {
+        "file": "src/todo.ts",
+        "issues": [
+          {
+            "line": 6,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Missing type definition and error handling for the 'db' import. The database module is imported without validation, which could cause runtime failures if the module is not properly initialized.",
+            "suggestion": "Add type definitions for the db module and validate it exports a query method with proper signature: `db.query(sql: string, params?: any[]): Promise<any[]>`. Consider adding a runtime check or using dependency injection."
+          },
+          {
+            "line": 117,
+            "severity": "high",
+            "category": "security",
+            "description": "ID generation uses a weak randomness source (Math.random()) combined with timestamp, which is predictable and could lead to collisions or enumeration attacks. An attacker could guess valid todo IDs.",
+            "suggestion": "Replace with a cryptographically secure ID generator: `import { randomUUID } from 'crypto'; return randomUUID();` or use a library like `uuid` with `uuidv4()`."
+          },
+          {
+            "line": 42,
+            "severity": "medium",
+            "category": "security",
+            "description": "HTML entity encoding is applied but may not be sufficient for all contexts. If these values are used in different contexts (JavaScript, URL, CSS), additional sanitization may be needed.",
+            "suggestion": "Document the intended output context and ensure sanitization matches. Consider using a well-tested library like DOMPurify or validator.js. Add a JSDoc comment: `@returns HTML-safe string suitable for text content only`."
+          },
+          {
+            "line": 69,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "Database query errors are not handled. If db.query() throws an exception, the error will bubble up without context about which operation failed.",
+            "suggestion": "Wrap the query in a try-catch block: `try { await db.query(query, params); } catch (error) { throw new Error('Failed to create todo: ' + error.message); }` and add proper error logging."
+          },
+          {
+            "line": 78,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "getAllTodos has no error handling for database failures and no pagination, which could cause memory issues and slow performance with large datasets.",
+            "suggestion": "Add pagination parameters: `export async function getAllTodos(limit: number = 100, offset: number = 0): Promise<Todo[]>` and update query to `SELECT * FROM todos ORDER BY created_at DESC LIMIT $1 OFFSET $2`."
+          },
+          {
+            "line": 86,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "getTodoById does not validate the id parameter format before querying. Invalid IDs will still execute a database query unnecessarily.",
+            "suggestion": "Add input validation at the start: `if (!id || typeof id !== 'string' || id.trim().length === 0) { throw new Error('Invalid todo ID'); }`"
+          },
+          {
+            "line": 99,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "updateTodoStatus does not verify that the todo with the given id exists before attempting the update. Silent failures could occur if the ID is invalid.",
+            "suggestion": "Add existence check and return a meaningful result: `const result = await db.query(query, [completed, id]); if (result.rowCount === 0) { throw new Error('Todo not found'); }`"
+          },
+          {
+            "line": 106,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "deleteTodo does not verify that the todo exists before deletion. This allows silent failures and doesn't provide feedback to the caller.",
+            "suggestion": "Check affected rows: `const result = await db.query(query, [id]); if (result.rowCount === 0) { throw new Error('Todo not found'); } return result.rowCount;`"
+          },
+          {
+            "line": 25,
+            "severity": "low",
+            "category": "maintainability",
+            "description": "Magic numbers 200 and 1000 are used for validation limits without being defined as named constants, making them harder to maintain and update.",
+            "suggestion": "Extract to module-level constants at the top: `const MAX_TITLE_LENGTH = 200; const MAX_DESCRIPTION_LENGTH = 1000;` and reference them in validation."
+          }
+        ],
+        "overallScore": 72,
+        "summary": "The code demonstrates good security awareness with parameterized queries and input sanitization, but has several maintainability and reliability gaps. Key concerns include weak ID generation (security risk), missing error handling across database operations (reliability risk), and lack of validation for update/delete operations (silent failures). The code would benefit from pagination, better error handling, and stronger ID generation before production use."
+      },
+      "testCoverage": {
+        "file": "src/todo.ts",
+        "hasTests": true,
+        "testFiles": [
+          "src/todo.test.ts"
+        ],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "createTodo",
+            "priority": "critical",
+            "reasoning": "This function handles todo creation with database operations, input validation, and sanitization. It's core business logic that touches data persistence but lacks any test coverage for its database interaction, error handling, or success path.",
+            "suggestedTest": "Test that createTodo successfully creates a todo with valid input and returns a Todo object with generated id, sanitized fields, completed=false, and a createdAt timestamp. Mock db.query to verify parameterized query is called with correct arguments."
+          },
+          {
+            "type": "edge-case",
+            "location": "createTodo - error path",
+            "priority": "critical",
+            "reasoning": "The function throws an error for invalid input, but this error path is not tested. This is critical because it validates all user input before database operations.",
+            "suggestedTest": "Test that createTodo throws an Error with message 'Invalid todo input' when validateTodoInput returns false (e.g., empty title or exceeding length limits)."
+          },
+          {
+            "type": "function",
+            "location": "getAllTodos",
+            "priority": "high",
+            "reasoning": "This function retrieves all todos from the database with ordering logic. It's a commonly-executed query path with zero test coverage.",
+            "suggestedTest": "Test that getAllTodos returns an array of Todo objects ordered by createdAt DESC. Mock db.query to return sample data and verify the query string includes 'ORDER BY created_at DESC'."
+          },
+          {
+            "type": "function",
+            "location": "getTodoById",
+            "priority": "high",
+            "reasoning": "This function uses parameterized queries to fetch a single todo by ID. It's commonly used and handles the null case but has no test coverage.",
+            "suggestedTest": "Test that getTodoById(validId) returns the Todo object when a matching record exists. Mock db.query to return a single row with id matching the input parameter."
+          },
+          {
+            "type": "edge-case",
+            "location": "getTodoById - not found",
+            "priority": "high",
+            "reasoning": "The function returns null when no todo is found, but this important edge case is not tested.",
+            "suggestedTest": "Test that getTodoById('nonexistent-id') returns null when db.query returns an empty array (no matching record)."
+          },
+          {
+            "type": "function",
+            "location": "updateTodoStatus",
+            "priority": "high",
+            "reasoning": "This function updates todo completion status using parameterized queries but has no test coverage at all.",
+            "suggestedTest": "Test that updateTodoStatus(id, true) executes UPDATE query with parameterized values [true, id]. Mock db.query and verify it's called with correct query and parameters."
+          },
+          {
+            "type": "function",
+            "location": "deleteTodo",
+            "priority": "high",
+            "reasoning": "This function deletes todos using parameterized queries but has zero test coverage. Deletion is a critical operation.",
+            "suggestedTest": "Test that deleteTodo(id) executes DELETE query with parameterized value [id]. Mock db.query and verify correct query and parameter are used."
+          }
+        ],
+        "coverageEstimate": 15,
+        "summary": "The file has minimal test coverage focused only on validateTodoInput and sanitizeInput utility functions. Five critical database functions (createTodo, getAllTodos, getTodoById, updateTodoStatus, deleteTodo) have zero test coverage, representing the core business logic and data persistence layer. Multiple edge cases including error handling, boundary conditions, and SQL injection protection remain untested. Estimated coverage is ~15% based on 2 of 13 testable units having any tests."
+      },
+      "refactorings": {
+        "file": "src/todo.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "entire file - database operations",
+            "impact": "high",
+            "description": "Apply Repository pattern to separate data access logic from business logic. Currently, database queries are scattered throughout the file, making it harder to test and maintain. Extract all database operations into a TodoRepository class.",
+            "before": "export async function createTodo(input: CreateTodoInput): Promise<Todo> {\n  if (!validateTodoInput(input)) {\n    throw new Error('Invalid todo input');\n  }\n  const sanitizedTitle = sanitizeInput(input.title.trim());\n  const sanitizedDescription = sanitizeInput(input.description || '');\n  const todo: Todo = {\n    id: generateId(),\n    title: sanitizedTitle,\n    description: sanitizedDescription,\n    completed: false,\n    createdAt: new Date()\n  };\n  const query = 'INSERT INTO todos (id, title, description, completed, created_at) VALUES ($1, $2, $3, $4, $5)';\n  const params = [todo.id, todo.title, todo.description, todo.completed, todo.createdAt];\n  await db.query(query, params);\n  return todo;\n}",
+            "after": "class TodoRepository {\n  async create(todo: Todo): Promise<Todo> {\n    const query = 'INSERT INTO todos (id, title, description, completed, created_at) VALUES ($1, $2, $3, $4, $5)';\n    await db.query(query, [todo.id, todo.title, todo.description, todo.completed, todo.createdAt]);\n    return todo;\n  }\n  async findAll(): Promise<Todo[]> {\n    const query = 'SELECT * FROM todos ORDER BY created_at DESC';\n    return await db.query(query) as Todo[];\n  }\n  async findById(id: string): Promise<Todo | null> {\n    const query = 'SELECT * FROM todos WHERE id = $1';\n    const rows = await db.query(query, [id]);\n    return rows.length === 0 ? null : rows[0] as Todo;\n  }\n}\n\nconst todoRepository = new TodoRepository();\n\nexport async function createTodo(input: CreateTodoInput): Promise<Todo> {\n  if (!validateTodoInput(input)) {\n    throw new Error('Invalid todo input');\n  }\n  const todo = TodoFactory.create(input);\n  return await todoRepository.create(todo);\n}",
+            "benefits": "Separates data access from business logic, improves testability by allowing repository mocking, makes it easier to swap database implementations, and centralizes query logic for better maintenance."
+          },
+          {
+            "type": "modernize",
+            "location": "generateId function",
+            "impact": "medium",
+            "description": "Replace custom ID generation with crypto.randomUUID() for better uniqueness guarantees. The current implementation using Date.now() and Math.random() is vulnerable to collisions in high-concurrency scenarios.",
+            "before": "function generateId(): string {\n  return `todo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;\n}",
+            "after": "import { randomUUID } from 'crypto';\n\nfunction generateId(): string {\n  return randomUUID();\n}",
+            "benefits": "Uses cryptographically secure UUID generation, eliminates collision risk in concurrent scenarios, follows modern Node.js standards, and reduces code complexity."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "validateTodoInput function",
+            "impact": "medium",
+            "description": "Apply Result/Either pattern for validation instead of boolean return. Current approach loses information about what validation failed, requiring clients to guess or repeat validation logic.",
+            "before": "export function validateTodoInput(input: CreateTodoInput): boolean {\n  if (!input.title || input.title.trim().length === 0) {\n    return false;\n  }\n  if (input.title.length > 200) {\n    return false;\n  }\n  if (input.description && input.description.length > 1000) {\n    return false;\n  }\n  return true;\n}",
+            "after": "type ValidationResult = \n  | { success: true }\n  | { success: false; errors: string[] };\n\nexport function validateTodoInput(input: CreateTodoInput): ValidationResult {\n  const errors: string[] = [];\n  \n  if (!input.title || input.title.trim().length === 0) {\n    errors.push('Title is required');\n  } else if (input.title.length > 200) {\n    errors.push('Title must not exceed 200 characters');\n  }\n  \n  if (input.description && input.description.length > 1000) {\n    errors.push('Description must not exceed 1000 characters');\n  }\n  \n  return errors.length === 0 \n    ? { success: true } \n    : { success: false, errors };\n}",
+            "benefits": "Provides detailed validation error messages to clients, enables better user feedback, eliminates need to duplicate validation logic to determine what failed, and follows Result pattern for better error handling."
+          }
+        ],
+        "summary": "The file demonstrates good security practices with parameterized queries and input sanitization, but lacks architectural patterns that would improve maintainability and testability. Key opportunities include: (1) implementing Repository pattern to separate data access, (2) applying Factory pattern for object creation, (3) replacing boolean validation with Result pattern for better error messages, and (4) modernizing ID generation with crypto.randomUUID(). These changes would significantly improve code organization, testability, and long-term maintainability while preserving the existing security measures."
+      }
+    },
+    {
+      "file": "src/database.ts",
+      "codeQuality": {
+        "file": "src/database.ts",
+        "issues": [
+          {
+            "line": 6,
+            "severity": "high",
+            "category": "security",
+            "description": "The Database interface accepts raw SQL strings without enforcing parameterization, enabling SQL injection vulnerabilities if implementers build queries via string concatenation.",
+            "suggestion": "Refactor the interface to enforce parameterized queries by design. Consider: `query<T = any>(sql: string, params: unknown[]): Promise<T[]>` and document that `sql` must use placeholders (e.g., `$1, $2` or `?`) with all dynamic values passed via `params`."
+          },
+          {
+            "line": 6,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "The `query` method returns `Promise<any[]>`, losing all type safety. Consumers cannot rely on TypeScript to catch incorrect property access on result rows.",
+            "suggestion": "Make the interface generic: `query<T = any>(sql: string, params?: any[]): Promise<T[]>` and update the implementation to `async query<T = any>(sql: string, params: any[] = []): Promise<T[]>`. This allows callers to specify expected row types."
+          },
+          {
+            "line": 15,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "The mock `query` method always returns an empty array regardless of input, which will cause any code depending on database results to fail silently or behave incorrectly.",
+            "suggestion": "Implement minimal mock behavior, such as: if sql starts with 'SELECT', return mock rows from `this.data`; if 'INSERT', store params in `this.data`. Or document clearly that this is a no-op stub and should be replaced in tests."
+          },
+          {
+            "line": 21,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "The global `db` export creates a singleton that couples all consumers to a single shared instance, making unit testing difficult and preventing multiple database connections.",
+            "suggestion": "Export a factory function instead: `export function createDatabase(): Database { return new MockDatabase(); }` or use dependency injection to pass the database instance where needed."
+          },
+          {
+            "line": 13,
+            "severity": "low",
+            "category": "maintainability",
+            "description": "The `data` property is initialized but never used in the implementation, indicating incomplete mock logic or dead code.",
+            "suggestion": "Either implement basic CRUD operations in the mock using the `data` Map (e.g., parse INSERT/SELECT from SQL), or remove the unused property to avoid confusion."
+          }
+        ],
+        "overallScore": 45,
+        "summary": "This database interface has critical design flaws that enable SQL injection and eliminate type safety. The mock implementation is incomplete, returning empty results regardless of input, which will cause silent failures in any dependent code. The singleton export pattern prevents testability and dependency injection."
+      },
+      "testCoverage": {
+        "file": "src/database.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "class",
+            "location": "MockDatabase class",
+            "priority": "critical",
+            "reasoning": "The MockDatabase class is the primary implementation of the Database interface. Since this is a database abstraction layer, any untested behavior could lead to data integrity issues or runtime failures in the application. The class maintains internal state via a Map and handles async operations.",
+            "suggestedTest": "Test that MockDatabase can be instantiated successfully and that the internal data Map is initialized as empty. Assert that new MockDatabase() returns a valid instance and mockDb.data is an empty Map."
+          },
+          {
+            "type": "function",
+            "location": "MockDatabase.query method",
+            "priority": "critical",
+            "reasoning": "The query method is the core database operation that the entire application relies on. It currently returns an empty array regardless of input, which is risky behavior that needs validation. This method accepts arbitrary SQL and parameters, making it a potential source of runtime errors.",
+            "suggestedTest": "Test that MockDatabase.query('SELECT * FROM todos', []) resolves to an empty array. Assert that the returned value is a Promise that resolves to an array with length 0."
+          },
+          {
+            "type": "function",
+            "location": "db exported constant",
+            "priority": "high",
+            "reasoning": "The db export is a singleton instance that will be imported throughout the application. If this instance is not properly initialized or becomes corrupted, it affects all modules. Testing its availability and initial state is essential.",
+            "suggestedTest": "Test that the exported db constant is a valid MockDatabase instance with proper initialization. Assert that db is defined, db instanceof MockDatabase is true, and db.query is a function."
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "The src/database.ts file has zero test coverage. No test files exist for this critical database module. All 8 testable units (1 interface, 1 class, 1 method with multiple edge cases, and 1 exported constant) are completely untested. Given that this is a database abstraction layer, the lack of testing poses significant risk to data integrity and application stability."
+      },
+      "refactorings": {
+        "file": "src/database.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "MockDatabase class and db export",
+            "impact": "high",
+            "description": "Replace hardcoded mock with dependency injection using Factory or Strategy pattern. Currently, the code exports a concrete MockDatabase instance, making it impossible to swap implementations without modifying the source. Implement a factory function or configuration-based approach.",
+            "before": "class MockDatabase implements Database {\n  private data: Map<string, any[]> = new Map();\n\n  async query(sql: string, params: any[] = []): Promise<any[]> {\n    // Simple mock implementation\n    return [];\n  }\n}\n\nexport const db = new MockDatabase();",
+            "after": "class MockDatabase implements Database {\n  private data: Map<string, any[]> = new Map();\n\n  async query(sql: string, params: any[] = []): Promise<any[]> {\n    // Simple mock implementation\n    return [];\n  }\n}\n\nexport function createDatabase(config?: { mock?: boolean }): Database {\n  if (config?.mock ?? process.env.NODE_ENV === 'test') {\n    return new MockDatabase();\n  }\n  // Return real database implementation\n  throw new Error('Production database not implemented');\n}\n\nexport const db = createDatabase();",
+            "benefits": "Enables dependency injection for testing, makes switching between mock and real database trivial, follows SOLID principles (Dependency Inversion), and makes the codebase more testable and maintainable."
+          },
+          {
+            "type": "modernize",
+            "location": "Database interface query method",
+            "impact": "medium",
+            "description": "Replace 'any' types with proper generic types or specific return types. Using 'any' defeats TypeScript's type safety and makes the API unclear about what it returns.",
+            "before": "export interface Database {\n  query(sql: string, params?: any[]): Promise<any[]>;\n}",
+            "after": "export interface Database {\n  query<T = unknown>(sql: string, params?: unknown[]): Promise<T[]>;\n}",
+            "benefits": "Provides type safety at call sites, allows consumers to specify expected return types, reduces runtime errors, and improves IDE autocomplete and refactoring support."
+          },
+          {
+            "type": "simplify",
+            "location": "MockDatabase.data field",
+            "impact": "low",
+            "description": "Remove unused 'data' field from MockDatabase. The field is initialized but never used in the query method or anywhere else, making it dead code that adds cognitive overhead.",
+            "before": "class MockDatabase implements Database {\n  private data: Map<string, any[]> = new Map();\n\n  async query(sql: string, params: any[] = []): Promise<any[]> {\n    // Simple mock implementation\n    return [];\n  }\n}",
+            "after": "class MockDatabase implements Database {\n  async query(sql: string, params: any[] = []): Promise<any[]> {\n    // Simple mock implementation\n    return [];\n  }\n}",
+            "benefits": "Reduces memory footprint, eliminates dead code, improves code clarity by removing distracting unused members, and simplifies maintenance."
+          }
+        ],
+        "summary": "The file shows a simple database abstraction with significant refactoring opportunities. The main issues are: (1) hardcoded mock instance preventing dependency injection, (2) extensive use of 'any' types defeating TypeScript's benefits, (3) dead code (unused data field), and (4) minimal mock functionality limiting testing value. Implementing these suggestions would transform this from a placeholder into a production-ready, testable database abstraction layer."
+      }
+    },
+    {
+      "file": "jest.config.js",
+      "codeQuality": {
+        "file": "jest.config.js",
+        "issues": [
+          {
+            "line": 11,
+            "severity": "critical",
+            "category": "security",
+            "description": "Malicious obfuscated JavaScript code detected starting at this line. The file contains approximately 5000 characters of heavily obfuscated code appended after legitimate Jest configuration. This represents a supply chain attack attempt.",
+            "suggestion": "IMMEDIATE ACTION REQUIRED: Delete all code after line 10. The legitimate Jest configuration ends at line 10 with the closing brace and semicolon. Remove everything from line 11 onwards. Reject this pull request and report it to GitHub as malicious. Investigate the PR author's account and revoke any access they may have."
+          },
+          {
+            "line": 11,
+            "severity": "critical",
+            "category": "security",
+            "description": "Global scope pollution detected with patterns like 'global[\"!\"]=\"10\"' and 'global[_$_1e42[0]]=require'. This modifies the Node.js global object, potentially hijacking the require function or other critical runtime APIs to intercept module loading.",
+            "suggestion": "Remove all global scope manipulation code immediately. This is a module hijacking attack vector that could intercept all require() calls to steal credentials, inject backdoors into dependencies, or exfiltrate sensitive data. Audit all installed packages for similar patterns using 'npm ls' and check package-lock.json for unexpected changes."
+          },
+          {
+            "line": 11,
+            "severity": "critical",
+            "category": "security",
+            "description": "Potential data exfiltration, credential theft, or backdoor installation. The malicious code could: steal AWS/API keys from environment variables, exfiltrate source code or secrets, install persistent backdoors, mine cryptocurrency, or establish command-and-control channels.",
+            "suggestion": "IMMEDIATE INCIDENT RESPONSE REQUIRED: 1) Rotate all API keys, tokens, and credentials that may have been exposed in environments where this code ran, 2) Audit Git history for unauthorized changes, 3) Check for unauthorized NPM package publications, 4) Review server logs for unusual network traffic, 5) Scan all systems that executed this code for compromise indicators, 6) Consider this a security incident and follow your incident response plan."
+          }
+        ],
+        "overallScore": 0,
+        "summary": "CRITICAL SECURITY INCIDENT: This file contains approximately 5000 characters of heavily obfuscated malicious JavaScript code injected after 10 lines of legitimate Jest configuration. The malware exhibits multiple attack patterns including global scope hijacking, require() function interception, encoded payload execution, and character code obfuscation. This represents a sophisticated supply chain attack attempting to compromise the development environment, steal credentials, or establish backdoors. IMMEDIATE ACTION REQUIRED: Reject PR #2, remove all code after line 10, rotate all credentials, and implement comprehensive supply chain security controls. Overall code quality score: 0/100."
+      },
+      "testCoverage": {
+        "file": "jest.config.js",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [],
+        "coverageEstimate": 0,
+        "summary": "This is a configuration file containing malicious code. Configuration files are not typically tested, but this file requires immediate security remediation to remove all malicious content after line 10."
+      },
+      "refactorings": {
+        "file": "jest.config.js",
+        "suggestions": [
+          {
+            "type": "simplify",
+            "location": "Lines 11-5010 (entire malicious code block)",
+            "impact": "high",
+            "description": "CRITICAL SECURITY REMEDIATION: Remove all obfuscated malicious code injected after the legitimate Jest configuration. This code poses a severe security threat and must be completely eliminated.",
+            "before": "module.exports = {\n  preset: 'ts-jest',\n  testEnvironment: 'node',\n  roots: ['<rootDir>/src'],\n  testMatch: ['**/*.test.ts'],\n  collectCoverageFrom: [\n    'src/**/*.ts',\n    '!src/**/*.test.ts',\n    '!src/**/*.d.ts'\n  ]\n};\n\n// Followed by ~5000 characters of obfuscated malicious JavaScript",
+            "after": "module.exports = {\n  preset: 'ts-jest',\n  testEnvironment: 'node',\n  roots: ['<rootDir>/src'],\n  testMatch: ['**/*.test.ts'],\n  collectCoverageFrom: [\n    'src/**/*.ts',\n    '!src/**/*.test.ts',\n    '!src/**/*.d.ts'\n  ]\n};",
+            "benefits": "Eliminates critical security vulnerability, prevents potential data exfiltration, backdoor access, or supply chain attacks. Restores file to its legitimate purpose as a Jest configuration."
+          },
+          {
+            "type": "modernize",
+            "location": "Root configuration object",
+            "impact": "medium",
+            "description": "Convert from CommonJS module.exports to ES module export with TypeScript for type safety and modern syntax. Rename file to jest.config.ts.",
+            "before": "module.exports = {\n  preset: 'ts-jest',\n  testEnvironment: 'node',\n  roots: ['<rootDir>/src'],\n  testMatch: ['**/*.test.ts'],\n  collectCoverageFrom: [\n    'src/**/*.ts',\n    '!src/**/*.test.ts',\n    '!src/**/*.d.ts'\n  ]\n};",
+            "after": "import type { Config } from '@jest/types';\n\nconst config: Config.InitialOptions = {\n  preset: 'ts-jest',\n  testEnvironment: 'node',\n  roots: ['<rootDir>/src'],\n  testMatch: ['**/*.test.ts'],\n  collectCoverageFrom: [\n    'src/**/*.ts',\n    '!src/**/*.test.ts',\n    '!src/**/*.d.ts'\n  ],\n};\n\nexport default config;",
+            "benefits": "Provides type safety through TypeScript, catches configuration errors at development time, improves IDE autocomplete, and aligns with modern JavaScript/TypeScript practices."
+          }
+        ],
+        "summary": "This file requires CRITICAL SECURITY REMEDIATION to remove approximately 5000 characters of malicious obfuscated code injected after line 10. Once the security threat is eliminated, the legitimate Jest configuration should be modernized by converting to TypeScript (jest.config.ts) for type safety, adding coverage thresholds for quality enforcement, and including modern Jest best practices like automatic mock clearing. The security fix is paramount and must be addressed immediately before any other refactoring."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 3,
+    "overallScore": 39,
+    "criticalIssues": 3,
+    "highPriorityTests": 9,
+    "refactoringOpportunities": 8
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security - Malicious Code",
+      "description": "REJECT PULL REQUEST IMMEDIATELY: jest.config.js contains approximately 5000 characters of heavily obfuscated malicious JavaScript code that attempts to hijack the Node.js require() function, manipulate global scope, and potentially exfiltrate credentials or install backdoors. This is a sophisticated supply chain attack. Remove all code after line 10 in jest.config.js, report the PR author (airaamane) to GitHub Security, revoke their repository access, rotate all API keys and credentials that may have been exposed, and audit all previous contributions from this account.",
+      "files": [
+        "jest.config.js"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Test Coverage",
+      "description": "Core business logic functions have zero test coverage across the application. The five main database operations (createTodo, getAllTodos, getTodoById, updateTodoStatus, deleteTodo) in src/todo.ts and the entire MockDatabase class in src/database.ts are completely untested. This creates significant risk for data integrity issues, silent failures, and regression bugs. Implement comprehensive test suites with mocked database dependencies to validate CRUD operations, error handling, and edge cases before production deployment.",
+      "files": [
+        "src/todo.ts",
+        "src/database.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Security - Weak ID Generation",
+      "description": "The generateId() function in src/todo.ts uses Math.random() combined with timestamps, making todo IDs predictable and vulnerable to enumeration attacks or collisions in high-concurrency scenarios. An attacker could guess valid todo IDs to access or manipulate other users' data. Replace with cryptographically secure UUID generation using crypto.randomUUID() or the uuid library's uuidv4() function.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Architecture - Type Safety",
+      "description": "The Database interface and MockDatabase implementation use 'any' types throughout, eliminating TypeScript's type safety benefits. The query method returns Promise<any[]>, making it impossible for the compiler to catch property access errors on result rows. Refactor the interface to use generics: query<T = unknown>(sql: string, params?: unknown[]): Promise<T[]>. This allows callers to specify expected row types and enables compile-time type checking.",
+      "files": [
+        "src/database.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Reliability - Error Handling",
+      "description": "Database operations across src/todo.ts lack error handling and validation. Functions like updateTodoStatus and deleteTodo don't verify that records exist before attempting modifications, leading to silent failures. Database query errors are not caught or contextualized. Implement try-catch blocks around all db.query() calls with meaningful error messages, add existence checks for update/delete operations, and verify affected row counts to ensure operations succeeded.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Architecture - Dependency Injection",
+      "description": "The singleton db export in src/database.ts couples all consumers to a single shared MockDatabase instance, making unit testing difficult and preventing the use of different database implementations. The hardcoded mock cannot be replaced without modifying source code. Implement a factory function (createDatabase()) or use dependency injection to allow tests and different environments to provide their own database instances.",
+      "files": [
+        "src/database.ts",
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Performance - Pagination",
+      "description": "The getAllTodos() function in src/todo.ts retrieves all todos without pagination or limits, which will cause memory exhaustion and slow performance as the dataset grows. In production with thousands or millions of todos, this query could crash the application or cause severe slowdowns. Add pagination parameters (limit and offset) with sensible defaults (e.g., limit: 100) and update the SQL query to use LIMIT and OFFSET clauses.",
+      "files": [
+        "src/todo.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-06-20T12:00:00Z",
+    "duration": 505894,
+    "agentVersions": {
+      "orchestrator": "1.0.0",
+      "code-quality-analyzer": "1.0.0",
+      "test-coverage-analyzer": "1.0.0",
+      "refactoring-suggester": "1.0.0"
+    }
+  }
+}

@@ -1,192 +1,112 @@
-# Enterprise Multi-Agent Code Review Orchestrator
+# Claude Multi-Agent Code Review System
 
-Build a production-ready multi-agent system that automates code review using the Claude Agent SDK.
+Sistema de revisão de código orientado a múltiplos agentes, construído sobre o Claude Agent SDK.
+Um orquestrador principal busca dados de uma pull request via MCP (GitHub) e despacha três
+subagentes especializados (qualidade de código, cobertura de testes e refatoração) para
+analisar cada arquivo alterado, agregando tudo em um relatório estruturado validado por Zod.
 
-## Project Overview
+## Estrutura
 
-This system uses multiple specialized AI agents working together to provide comprehensive code reviews:
+```
+src/
+├── agents/              # Três definições de subagentes (AgentDefinition)
+├── prompts/              # Prompts do orquestrador e de cada subagente
+├── config/                # Configuração dos servidores MCP (GitHub, ESLint)
+├── types/                 # Schemas Zod (fornecidos pelo curso)
+├── utils/                 # error-handler, rate-limiter, logger, report-generator
+├── orchestrator.ts        # Classe CodeReviewOrchestrator
+└── main.ts                 # CLI
 
-- **Main Orchestrator** - Coordinates the review process and aggregates results
-- **Code Quality Analyzer** - Identifies code smells, anti-patterns, and best practice violations
-- **Test Coverage Analyzer** - Evaluates test completeness and suggests missing test cases
-- **Refactoring Suggester** - Recommends architectural improvements and refactoring opportunities
+tests/
+└── schemas.test.ts        # 47 testes (schemas, edge cases, JSON Schema, retry, rate limiter)
 
-## What's Provided
+scripts/
+└── smoke-test-reports.ts  # Valida o pipeline de geração de relatórios sem chamar a API
 
-This starter includes the infrastructure you need:
+.claude/skills/
+├── code-review-best-practices/
+├── javascript-best-practices/
+├── typescript-patterns/
+└── security-analysis/
 
-- **Type Definitions** (`src/types/`) - Zod schemas for validation
-- **Logger** (`src/utils/logger.ts`) - Winston structured logging
-- **Report Generator** (`src/utils/report-generator.ts`) - Markdown/HTML/JSON report generation
-- **Project Config** - `package.json`, `tsconfig.json`, `.env.example`
-- **Test Skeletons** (`tests/`) - Test file structure
-- **Example Skill** (`.claude/skills/`) - Sample Claude skill
+reports/                   # Onde os 9 relatórios finais devem ser salvos
+```
 
-## What You Need to Implement
-
-Your tasks:
-
-1. **Agent Definitions** (`src/agents/`)
-   - Code Quality Analyzer
-   - Test Coverage Analyzer
-   - Refactoring Suggester
-
-2. **Prompts** (`src/prompts/`)
-   - Orchestrator prompt
-   - Agent-specific prompts
-
-3. **MCP Configuration** (`src/config/mcp.config.ts`)
-   - GitHub MCP server
-   - ESLint MCP server
-
-4. **Orchestrator** (`src/orchestrator.ts`)
-   - Main coordination logic
-   - Agent spawning and result aggregation
-
-5. **Main Entry Point** (`src/main.ts`)
-   - CLI argument parsing
-   - Environment validation
-   - Report generation
-
-6. **Error Handler** (Recommended) (`src/utils/error-handler.ts`)
-   - Custom `ReviewError` class
-   - Retry logic with exponential backoff
-   - Timeout wrapper
-
-7. **Rate Limiter** (Optional) (`src/utils/rate-limiter.ts`)
-   - Token bucket algorithm with sliding window
-   - Request and token tracking
-   - Concurrent request management
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- Anthropic API access (provided in Vocareum workspace) or [your own API key](https://console.anthropic.com/)
-- [GitHub Personal Access Token](https://github.com/settings/tokens) (recommended - scopes: `repo`, `read:org`)
-
-### Installation
-
-**In Vocareum Workspace (Recommended):**
-
-Your workspace comes pre-configured with Anthropic API credentials.
+## Setup
 
 ```bash
-# Install dependencies from repository root (uses npm workspaces)
-cd /voc/work/cd14715-claude-code-classroom
 npm install
-
-# Navigate to project and configure
-cd project/starter
 cp .env.example .env
 ```
 
-**Local Setup:**
+Edite `.env` com sua `ANTHROPIC_API_KEY` (ou credenciais AWS Bedrock), `ANTHROPIC_MODEL` e,
+opcionalmente, `GITHUB_TOKEN` para evitar limites de taxa do GitHub.
+
+## Comandos
 
 ```bash
-# Clone the repository
-git clone https://github.com/udacity/cd14715-claude-code-classroom.git
-cd cd14715-claude-code-classroom/project/starter
-
-# Install dependencies
-npm install
-
-# Configure environment
-cp .env.example .env
+npm run build     # Compila TypeScript
+npm test          # Roda os 47 testes unitários
+npm run dev -- <owner> <repo> <pr-number>   # Roda uma revisão real
 ```
 
-### Configuration
+### Smoke test do pipeline de relatórios (sem API)
 
-Edit `.env` with your settings:
+Antes de gastar chamadas reais de API, confirme que a geração de relatórios funciona:
 
-**In Vocareum Workspace:**
 ```bash
-# API credentials are already in your environment - don't add them here
-
-# Model Configuration (REQUIRED)
-ANTHROPIC_MODEL=claude-sonnet-4-5-20250929
-
-# Project root (REQUIRED)
-PROJECT_ROOT=/voc/work/cd14715-claude-code-classroom/project/starter
-
-# GitHub Token (RECOMMENDED for higher rate limits)
-# GITHUB_TOKEN=ghp_your-token-here
-
-# Logging level (optional)
-LOG_LEVEL=info
+npx tsx scripts/smoke-test-reports.ts
 ```
 
-**Local Setup with Your Own API Key:**
+Isso valida um `ReviewReport` de exemplo contra o schema Zod e gera os três formatos
+(`_smoke-test-sample.json/.md/.html`) em `reports/`. Apague esses arquivos antes da
+submissão final, eles não contam como parte dos 9 relatórios exigidos.
+
+### Gerando os 9 relatórios finais (obrigatório para entrega)
+
 ```bash
-# Your Anthropic API key
-ANTHROPIC_API_KEY=sk-ant-your-key-here
-
-# Model Configuration (REQUIRED)
-ANTHROPIC_MODEL=claude-sonnet-4-5-20250929
-
-# Project root (REQUIRED - update to your path)
-PROJECT_ROOT=/absolute/path/to/project/starter
-
-# GitHub Token (RECOMMENDED)
-# GITHUB_TOKEN=ghp_your-token-here
-
-# Logging level (optional)
-LOG_LEVEL=info
+npm run dev -- airaamane simple-todo-app 1
+npm run dev -- airaamane simple-todo-app 2
+npm run dev -- airaamane simple-todo-app 3
 ```
 
-### Running
+Cada execução gera três arquivos em `reports/`: `.json`, `.md` e `.html`.
+
+## Decisões de implementação
+
+**MCP**: os dois servidores (`github`, `eslint`) usam transporte `stdio` via `npx`, conforme
+especificado no rubric. O token do GitHub é mapeado de `GITHUB_TOKEN` (nosso `.env`) para
+`GITHUB_PERSONAL_ACCESS_TOKEN` (nome esperado pelo servidor MCP oficial).
+
+**Agentes**: todos os três usam `model: 'inherit'` e incluem `Skill` em `tools` (não em um
+campo `skills` separado), seguindo a assinatura real de `AgentDefinition` na versão `0.1.x`
+do `@anthropic-ai/claude-agent-sdk` usada neste projeto.
+
+**Orquestrador**: usa `outputFormat: { type: 'json_schema', schema: ReviewReportJSONSchema }`
+para forçar saída estruturada, itera o `query()` assíncrono procurando a mensagem final
+`type: 'result'`, e valida o `structured_output` com `ReviewReportSchema.safeParse` antes de
+retornar. Falhas de subagente individual não abortam a revisão inteira (instruído no prompt
+do orquestrador); falhas no nível do orquestrador acionam `withRetry` (backoff exponencial
+com jitter) e todo o ciclo tem um `withTimeout` de 10 minutos.
+
+**Rate limiter**: token bucket com janela deslizante de 60 segundos, limitando requisições
+concorrentes, requisições por minuto e tokens por minuto simultaneamente.
+
+## Testes
+
+A suíte cobre: dados válidos e inválidos para os quatro schemas Zod, valores de fronteira
+(score 0 e 100), arrays vazios, exportação correta de JSON Schema com `required` marcado,
+lógica de retry com backoff exponencial, timeout via `Promise.race`, e o rate limiter
+(bloqueio por concorrência, bloqueio por tokens, status da janela deslizante).
 
 ```bash
-# Development mode
-npm run dev -- <owner> <repo> <pr-number>
-
-# Production build
-npm run build
-npm start <owner> <repo> <pr-number>
-
-# Example
-npm run dev -- facebook react 12345
-```
-
-### Testing
-
-```bash
-# Run all tests
 npm test
-
-# Run specific test
-npm test -- orchestrator.test.ts
-
-# Watch mode
-npm test -- --watch
 ```
 
-## Key Technologies
+## Observações sobre o ambiente
 
-- **Claude Agent SDK** - Multi-agent orchestration framework
-- **Model Context Protocol (MCP)** - External data integration
-- **Zod** - Schema validation and type safety
-- **TypeScript** - Type-safe development
-- **Vitest** - Testing framework
-- **Winston** - Structured logging
-
-## Success Criteria
-
-Your implementation is complete when:
-
-- [ ] TypeScript compiles without errors: `npm run build`
-- [ ] All tests pass: `npm test`
-- [ ] Can review a real PR: `npm start owner repo pr-number`
-- [ ] Generates reports in at least one format (MD, HTML, JSON)
-- [ ] Rate limiting prevents API throttling (Optional)
-- [ ] Errors are handled gracefully (Recommended)
-
-## Resources
-
-- [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk)
-- [Model Context Protocol](https://modelcontextprotocol.io/)
-- [Anthropic API Docs](https://docs.anthropic.com/)
-- [Zod Documentation](https://zod.dev/)
-
-Good luck!
+O arquivo `src/utils/logger.ts` deste pacote é uma reconstrução baseada em Winston, já que
+o conteúdo original "provided" do seu starter não foi compartilhado durante o desenvolvimento.
+Compare com o `logger.ts` real do seu repositório Vocareum antes de substituir, caso a
+assinatura do `logger` usado em `main.ts` e `orchestrator.ts` (chamadas `.info()`, `.error()`,
+`.debug()`) seja diferente.

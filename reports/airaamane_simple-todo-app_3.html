@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Review Report</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #f8f9fa;
+      color: #212529;
+    }
+    h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 12px; }
+    .summary {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      margin: 24px 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 16px;
+    }
+    .metric { text-align: center; }
+    .metric-value { font-size: 2em; font-weight: bold; color: #3498db; }
+    .metric-label { color: #6c757d; font-size: 0.9em; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 12px; margin: 8px 0; border-radius: 4px; background: white; }
+    .rec-critical { border-left: 4px solid #e74c3c; }
+    .rec-high { border-left: 4px solid #f39c12; }
+    .rec-medium { border-left: 4px solid #3498db; }
+    .rec-low { border-left: 4px solid #27ae60; }
+    .priority { font-weight: bold; margin-right: 8px; }
+    .rec-critical .priority { color: #e74c3c; }
+    .rec-high .priority { color: #f39c12; }
+    .rec-medium .priority { color: #3498db; }
+    .rec-low .priority { color: #27ae60; }
+    footer { text-align: center; color: #6c757d; margin-top: 32px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Code Review Report</h1>
+  
+  <div class="summary">
+    <div class="metric">
+      <div class="metric-value">36</div>
+      <div class="metric-label">Overall Score</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">3</div>
+      <div class="metric-label">Files Reviewed</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">7</div>
+      <div class="metric-label">Critical Issues</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">8</div>
+      <div class="metric-label">Tests Needed</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">7</div>
+      <div class="metric-label">Refactorings</div>
+    </div>
+  </div>
+
+  <h2>🎯 Top Recommendations</h2>
+  <ul>
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>Security - Supply Chain Attack</strong>: REJECT PULL REQUEST IMMEDIATELY - The jest.config.js file contains approximately 5000 characters of malicious obfuscated JavaScript code designed to compromise the development environment through global scope manipulation, module hijacking, and potential backdoor installation. This is an active security incident requiring immediate response: isolate affected systems, rotate all credentials and API keys, audit all commits from this PR author (airaamane), review access logs for unauthorized activity, scan systems for malware, and report to GitHub Security.
+        <br><small>Files: jest.config.js</small>
+      </li>
+    
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>Test Coverage - Core Business Logic</strong>: All CRUD operations in src/todo.ts (createTodo, getAllTodos, getTodoById, updateTodoStatus, deleteTodo) have zero test coverage despite being core business functionality. This represents 78% of untested critical code paths. Priority should be given to testing createTodo with both valid/invalid inputs and XSS attack scenarios, followed by database operation tests with mocked db.query to verify SQL injection prevention through parameterized queries.
+        <br><small>Files: src/todo.ts</small>
+      </li>
+    
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>Security - Weak Cryptography</strong>: The generateId() function in src/todo.ts uses non-cryptographic randomness (Math.random()) combined with predictable timestamps (Date.now()), creating collision risks and predictable IDs that could enable enumeration attacks. Replace immediately with crypto.randomUUID() for cryptographically secure, RFC 4122-compliant unique identifiers.
+        <br><small>Files: src/todo.ts</small>
+      </li>
+    
+      <li class="rec-high">
+        <span class="priority">[HIGH]</span>
+        <strong>Architecture - Type Safety</strong>: Both src/todo.ts and src/database.ts use unsafe type assertions (as Todo, as Todo[]) without runtime validation, risking production failures if database schema changes or returns unexpected data. The Database interface also uses 'any' types throughout, eliminating TypeScript's benefits. Implement runtime type guards (isTodo) and migrate to generic types (query<T>) to catch data integrity issues early and restore type safety.
+        <br><small>Files: src/todo.ts, src/database.ts</small>
+      </li>
+    
+      <li class="rec-high">
+        <span class="priority">[HIGH]</span>
+        <strong>Test Coverage - Database Layer</strong>: The src/database.ts file has 0% test coverage with no test files found. The Database interface contract is untested, the MockDatabase implementation returns empty arrays regardless of input (making it useless for integration tests), and the exported singleton 'db' has no verification. Add tests for interface conformance and either implement functional mock data storage or clearly document this as a stub requiring replacement.
+        <br><small>Files: src/database.ts</small>
+      </li>
+    </ul>
+
+  <footer>
+    Generated at 2026-06-20T12:00:00Z • Duration: 530557ms
+  </footer>
+</body>
+</html>

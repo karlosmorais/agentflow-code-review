@@ -1,35 +1,22 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler", // modern, faster, matches Node + bundlers
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
     "lib": ["ES2022"],
     "outDir": "./dist",
     "rootDir": "./src",
-
-    // Strictness
     "strict": true,
-    "noUncheckedIndexedAccess": true,
-
-    // Interop
     "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-
-    // DX
     "skipLibCheck": true,
-    "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
-    "isolatedModules": true,
-
-    // Declarations + source maps
-    "declaration": true,
-    "declarationMap": true,
+    "resolveJsonModule": true,
+    "declaration": false,
     "sourceMap": true,
-
-    // Node types
-    "types": ["node"]
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noImplicitAny": false
   },
-  "include": ["src"],
-  "exclude": ["dist", "node_modules", "tests"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "tests"]
 }
-
